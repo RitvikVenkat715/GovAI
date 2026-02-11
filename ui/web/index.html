@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NYC Project Misalignment Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-darker: #06060a;
+            --bg-card: #12121a;
+            --bg-card-hover: #1a1a25;
+            --border: #2a2a3a;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888a0;
+            --text-muted: #5a5a70;
+            --accent-red: #ff4757;
+            --accent-orange: #ff9f43;
+            --accent-yellow: #feca57;
+            --accent-green: #26de81;
+            --accent-blue: #4a9eff;
+            --accent-purple: #a855f7;
+            --accent-pink: #f472b6;
+            --gradient-fire: linear-gradient(135deg, #ff4757, #ff9f43);
+            --gradient-ocean: linear-gradient(135deg, #4a9eff, #a855f7);
+            --gradient-forest: linear-gradient(135deg, #26de81, #4a9eff);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-darker);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            height: 100vh;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 42px;
+            height: 42px;
+            background: var(--gradient-fire);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        .logo-text h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .logo-text span {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .nav-menu {
+            flex: 1;
+            padding: 1rem 0;
+        }
+
+        .nav-section {
+            padding: 0.5rem 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .nav-section-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            margin: 0.25rem 0.5rem;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .nav-item:hover {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: var(--gradient-ocean);
+            color: white;
+        }
+
+        .nav-item i {
+            font-size: 1.1rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        .nav-badge {
+            margin-left: auto;
+            background: var(--accent-red);
+            color: white;
+            font-size: 0.7rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .sidebar-footer {
+            padding: 1rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .api-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .api-status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .api-status-dot.error { background: var(--accent-red); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: 260px;
+            min-height: 100vh;
+        }
+
+        .page {
+            display: none;
+            padding: 2rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .page.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .page-title {
+            font-size: 1.75rem;
+            font-weight: 600;
+        }
+
+        .page-subtitle {
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .stat-card.red::before { background: var(--accent-red); }
+        .stat-card.orange::before { background: var(--accent-orange); }
+        .stat-card.blue::before { background: var(--accent-blue); }
+        .stat-card.green::before { background: var(--accent-green); }
+        .stat-card.purple::before { background: var(--accent-purple); }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-card.red .stat-icon { background: rgba(255, 71, 87, 0.15); }
+        .stat-card.orange .stat-icon { background: rgba(255, 159, 67, 0.15); }
+        .stat-card.blue .stat-icon { background: rgba(74, 158, 255, 0.15); }
+        .stat-card.green .stat-icon { background: rgba(38, 222, 129, 0.15); }
+        .stat-card.purple .stat-icon { background: rgba(168, 85, 247, 0.15); }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-card.red .stat-value { color: var(--accent-red); }
+        .stat-card.orange .stat-value { color: var(--accent-orange); }
+        .stat-card.blue .stat-value { color: var(--accent-blue); }
+        .stat-card.green .stat-value { color: var(--accent-green); }
+        .stat-card.purple .stat-value { color: var(--accent-purple); }
+
+        .stat-change {
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .stat-change.up { color: var(--accent-red); }
+        .stat-change.down { color: var(--accent-green); }
+
+        /* Charts */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .chart-container {
+            height: 280px;
+            position: relative;
+        }
+
+        /* Table */
+        .table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .table-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .table-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .table-scroll {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            background: rgba(0, 0, 0, 0.2);
+            position: sticky;
+            top: 0;
+        }
+
+        td {
+            padding: 0.875rem 1rem;
+            border-top: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        tr:hover td { background: var(--bg-card-hover); }
+        tr { cursor: pointer; }
+
+        .project-name {
+            font-weight: 500;
+            max-width: 250px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .agency-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .agency-DOT { background: rgba(74, 158, 255, 0.15); color: var(--accent-blue); }
+        .agency-DOE { background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); }
+        .agency-DEP { background: rgba(38, 222, 129, 0.15); color: var(--accent-green); }
+        .agency-DPR { background: rgba(254, 202, 87, 0.15); color: var(--accent-yellow); }
+        .agency-EDC { background: rgba(255, 159, 67, 0.15); color: var(--accent-orange); }
+        .agency-DDC { background: rgba(255, 71, 87, 0.15); color: var(--accent-red); }
+        .agency-HPD { background: rgba(244, 114, 182, 0.15); color: var(--accent-pink); }
+
+        .score-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+        }
+
+        .score-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .score-critical .score-dot { background: var(--accent-red); }
+        .score-critical { color: var(--accent-red); }
+        .score-high .score-dot { background: var(--accent-orange); }
+        .score-high { color: var(--accent-orange); }
+        .score-medium .score-dot { background: var(--accent-yellow); }
+        .score-medium { color: var(--accent-yellow); }
+        .score-low .score-dot { background: var(--accent-green); }
+        .score-low { color: var(--accent-green); }
+
+        .status-badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+
+        .status-Complete { background: rgba(38, 222, 129, 0.15); color: var(--accent-green); }
+        .status-In-Progress { background: rgba(74, 158, 255, 0.15); color: var(--accent-blue); }
+        .status-PNS { background: rgba(136, 136, 160, 0.15); color: var(--text-secondary); }
+
+        /* Map Styles */
+        #map-container {
+            height: calc(100vh - 180px);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .map-legend {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            z-index: 1000;
+        }
+
+        .legend-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin: 0.25rem 0;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        /* Project Detail */
+        .detail-header {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .detail-main {
+            flex: 1;
+        }
+
+        .detail-sidebar {
+            width: 300px;
+        }
+
+        .detail-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .detail-meta {
+            display: flex;
+            gap: 1rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .score-display {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            font-size: 2.5rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .score-circle.high {
+            background: rgba(255, 71, 87, 0.15);
+            border: 3px solid var(--accent-red);
+            color: var(--accent-red);
+        }
+
+        .score-circle.medium {
+            background: rgba(255, 159, 67, 0.15);
+            border: 3px solid var(--accent-orange);
+            color: var(--accent-orange);
+        }
+
+        .score-circle.low {
+            background: rgba(38, 222, 129, 0.15);
+            border: 3px solid var(--accent-green);
+            color: var(--accent-green);
+        }
+
+        .score-breakdown {
+            margin-top: 1rem;
+            text-align: left;
+        }
+
+        .breakdown-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.85rem;
+        }
+
+        .breakdown-label { color: var(--text-secondary); }
+        .breakdown-value { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+        /* Timeline */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 1.5rem;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: -2rem;
+            top: 0;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 2px solid var(--accent-blue);
+        }
+
+        .timeline-dot.complete {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+        }
+
+        .timeline-dot.delayed {
+            background: var(--accent-red);
+            border-color: var(--accent-red);
+        }
+
+        .timeline-content h4 {
+            font-size: 0.95rem;
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .timeline-content p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Filters */
+        .filters-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .filter-group label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        select, input[type="text"], input[type="number"] {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 0.6rem 0.875rem;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            min-width: 150px;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .btn {
+            padding: 0.6rem 1.25rem;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--gradient-ocean);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(74, 158, 255, 0.3);
+        }
+
+        .btn-secondary {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card-hover);
+        }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .page-info { color: var(--text-secondary); font-size: 0.9rem; }
+
+        .page-buttons { display: flex; gap: 0.5rem; }
+
+        /* Loading & Empty States */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 0.75rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Back Button */
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+        }
+
+        .back-btn:hover { color: var(--text-primary); }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .main-content { margin-left: 0; }
+            .detail-header { flex-direction: column; }
+            .detail-sidebar { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <div class="logo-icon">🏗️</div>
+                <div class="logo-text">
+                    <h1>NYC Misalignment</h1>
+                    <span>Capital Project Analytics</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="nav-menu">
+            <div class="nav-section">
+                <div class="nav-section-title">Overview</div>
+                <a class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+                    <span>📊</span> Dashboard
+                </a>
+                <a class="nav-item" data-page="map" onclick="showPage('map')">
+                    <span>🗺️</span> Map View
+                </a>
+            </div>
+            
+            <div class="nav-section">
+                <div class="nav-section-title">Analysis</div>
+                <a class="nav-item" data-page="leaderboard" onclick="showPage('leaderboard')">
+                    <span>🏆</span> Leaderboard
+                    <span class="nav-badge" id="flagged-badge">0</span>
+                </a>
+                <a class="nav-item" data-page="agencies" onclick="showPage('agencies')">
+                    <span>🏛️</span> By Agency
+                </a>
+            </div>
+            
+            <div class="nav-section">
+                <div class="nav-section-title">Data</div>
+                <a class="nav-item" data-page="projects" onclick="showPage('projects')">
+                    <span>📁</span> All Projects
+                </a>
+            </div>
+        </div>
+        
+        <div class="sidebar-footer">
+            <div class="api-status">
+                <div class="api-status-dot" id="api-status-dot"></div>
+                <span id="api-status-text">Checking API...</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Dashboard Page -->
+        <div id="page-dashboard" class="page active">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Dashboard</h1>
+                    <p class="page-subtitle">NYC Capital Project Misalignment Overview</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card blue">
+                    <div class="stat-icon">📁</div>
+                    <div class="stat-label">Total Projects</div>
+                    <div class="stat-value" id="stat-total">—</div>
+                </div>
+                <div class="stat-card red">
+                    <div class="stat-icon">🚨</div>
+                    <div class="stat-label">Flagged Projects</div>
+                    <div class="stat-value" id="stat-flagged">—</div>
+                    <div class="stat-change up" id="stat-flagged-pct"></div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-label">Avg Delay</div>
+                    <div class="stat-value" id="stat-delay">—</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-icon">🏛️</div>
+                    <div class="stat-label">Agencies</div>
+                    <div class="stat-value" id="stat-agencies">8</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Score Distribution</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-distribution"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Projects by Agency</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-agencies"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <div class="table-header">
+                    <h3 class="table-title">🔥 Top Misaligned Projects</h3>
+                    <button class="btn btn-secondary" onclick="showPage('leaderboard')">View All →</button>
+                </div>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Project</th>
+                                <th>Agency</th>
+                                <th>Status</th>
+                                <th>Score</th>
+                                <th>Delay</th>
+                            </tr>
+                        </thead>
+                        <tbody id="top-projects-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Page -->
+        <div id="page-map" class="page">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Map View</h1>
+                    <p class="page-subtitle">Geographic distribution of misaligned projects by borough</p>
+                </div>
+            </div>
+            
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <label>Agency</label>
+                    <select id="map-filter-agency">
+                        <option value="">All Agencies</option>
+                        <option value="DOE">DOE - Education</option>
+                        <option value="DOT">DOT - Transportation</option>
+                        <option value="DPR">DPR - Parks</option>
+                        <option value="DDC">DDC - Design & Construction</option>
+                        <option value="DEP">DEP - Environmental</option>
+                        <option value="HPD">HPD - Housing</option>
+                        <option value="SCA">SCA - School Construction</option>
+                        <option value="SBS">SBS - Small Business</option>
+                        <option value="DCAS">DCAS - Citywide Admin</option>
+                        <option value="CUNY">CUNY - University</option>
+                        <option value="EDC">EDC - Development</option>
+                        <option value="HHC">HHC - Health</option>
+                        <option value="FDNY">FDNY - Fire</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Min Score</label>
+                    <input type="number" id="map-filter-score" value="10" min="0" max="100" step="1" 
+                           style="width: 80px; padding: 0.6rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary);">
+                </div>
+                <button class="btn btn-primary" onclick="loadMapData()">Update Map</button>
+            </div>
+            
+            <div id="map-wrapper" style="position: relative; height: calc(100vh - 220px); border-radius: 12px; overflow: hidden; border: 1px solid var(--border);">
+                <div id="map-container" style="height: 100%; width: 100%;"></div>
+                <div class="map-legend" style="position: absolute; bottom: 20px; right: 20px; z-index: 1000;">
+                    <div class="legend-title">Misalignment Score</div>
+                    <div class="legend-item"><div class="legend-color" style="background: #26de81;"></div> Low (0-10)</div>
+                    <div class="legend-item"><div class="legend-color" style="background: #feca57;"></div> Moderate (10-20)</div>
+                    <div class="legend-item"><div class="legend-color" style="background: #ff9f43;"></div> High (20-35)</div>
+                    <div class="legend-item"><div class="legend-color" style="background: #ff6b6b;"></div> Very High (35-50)</div>
+                    <div class="legend-item"><div class="legend-color" style="background: #ff4757;"></div> Critical (50+)</div>
+                </div>
+                <div id="map-stats" style="position: absolute; top: 20px; left: 20px; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem;">
+                    <div style="font-size: 0.8rem; color: var(--text-secondary);">Showing</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--accent-blue);" id="map-count">0</div>
+                    <div style="font-size: 0.8rem; color: var(--text-secondary);">projects</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leaderboard Page -->
+        <div id="page-leaderboard" class="page">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">🏆 Misalignment Leaderboard</h1>
+                    <p class="page-subtitle">Ranked by misalignment score (highest risk first)</p>
+                </div>
+            </div>
+
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <label>Agency</label>
+                    <select id="lb-filter-agency" onchange="loadLeaderboard()">
+                        <option value="">All Agencies</option>
+                        <option value="DOE">DOE - Education</option>
+                        <option value="DOT">DOT - Transportation</option>
+                        <option value="DPR">DPR - Parks</option>
+                        <option value="DDC">DDC - Design & Construction</option>
+                        <option value="DEP">DEP - Environmental</option>
+                        <option value="HPD">HPD - Housing</option>
+                        <option value="SCA">SCA - School Construction</option>
+                        <option value="SBS">SBS - Small Business</option>
+                        <option value="DCAS">DCAS - Citywide Admin</option>
+                        <option value="CUNY">CUNY - University</option>
+                        <option value="EDC">EDC - Development</option>
+                        <option value="HHC">HHC - Health</option>
+                        <option value="FDNY">FDNY - Fire</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Borough</label>
+                    <select id="lb-filter-borough" onchange="loadLeaderboard()">
+                        <option value="">All Boroughs</option>
+                        <option value="Manhattan">Manhattan</option>
+                        <option value="Brooklyn">Brooklyn</option>
+                        <option value="Queens">Queens</option>
+                        <option value="Bronx">Bronx</option>
+                        <option value="Staten Island">Staten Island</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Min Score</label>
+                    <select id="lb-filter-score" onchange="loadLeaderboard()">
+                        <option value="0.01">Any Score</option>
+                        <option value="10">10+ (Minor+)</option>
+                        <option value="15" selected>15+ (Moderate+)</option>
+                        <option value="25">25+ (High+)</option>
+                        <option value="40">40+ (Critical)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <div class="table-header">
+                    <h3 class="table-title">Ranked Projects</h3>
+                    <span id="lb-count" style="color: var(--text-secondary);"></span>
+                </div>
+                <div class="table-scroll" style="max-height: calc(100vh - 350px);">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">Rank</th>
+                                <th>Project Name</th>
+                                <th>Agency</th>
+                                <th>Borough</th>
+                                <th>Status</th>
+                                <th>Score</th>
+                                <th>Delay %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-table"></tbody>
+                    </table>
+                </div>
+                <div class="pagination">
+                    <div class="page-info" id="lb-page-info">Page 1</div>
+                    <div class="page-buttons">
+                        <button class="btn btn-secondary" id="lb-prev" onclick="lbPrevPage()" disabled>← Previous</button>
+                        <button class="btn btn-secondary" id="lb-next" onclick="lbNextPage()">Next →</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Agencies Page -->
+        <div id="page-agencies" class="page">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Agency Analysis</h1>
+                    <p class="page-subtitle">Misalignment breakdown by city agency</p>
+                </div>
+            </div>
+
+            <div class="charts-grid" style="grid-template-columns: 1fr 1fr;">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Flagged Projects by Agency</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-agency-flagged"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Average Score by Agency</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-agency-avg"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div id="agency-cards" class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));"></div>
+        </div>
+
+        <!-- All Projects Page -->
+        <div id="page-projects" class="page">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">All Projects</h1>
+                    <p class="page-subtitle">Browse and search all capital projects</p>
+                </div>
+            </div>
+
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <label>Search</label>
+                    <input type="text" id="proj-search" placeholder="Search projects..." onkeyup="debounceSearch()">
+                </div>
+                <div class="filter-group">
+                    <label>Agency</label>
+                    <select id="proj-filter-agency" onchange="loadAllProjects()">
+                        <option value="">All</option>
+                        <option value="DOT">DOT</option>
+                        <option value="DOE">DOE</option>
+                        <option value="DEP">DEP</option>
+                        <option value="DPR">DPR</option>
+                        <option value="EDC">EDC</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="proj-filter-status" onchange="loadAllProjects()">
+                        <option value="">All</option>
+                        <option value="In-Progress">In Progress</option>
+                        <option value="Complete">Complete</option>
+                        <option value="PNS">Not Started</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Sort</label>
+                    <select id="proj-sort" onchange="loadAllProjects()">
+                        <option value="score">Score (High→Low)</option>
+                        <option value="name">Name</option>
+                        <option value="date">Last Updated</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <div class="table-scroll" style="max-height: calc(100vh - 300px);">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Project Name</th>
+                                <th>Agency</th>
+                                <th>Borough</th>
+                                <th>Status</th>
+                                <th>Score</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-projects-table"></tbody>
+                    </table>
+                </div>
+                <div class="pagination">
+                    <div class="page-info" id="proj-page-info">Page 1</div>
+                    <div class="page-buttons">
+                        <button class="btn btn-secondary" id="proj-prev" onclick="projPrevPage()" disabled>← Previous</button>
+                        <button class="btn btn-secondary" id="proj-next" onclick="projNextPage()">Next →</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project Detail Page -->
+        <div id="page-detail" class="page">
+            <span class="back-btn" onclick="goBack()">← Back to list</span>
+            <div class="detail-header">
+                <div class="detail-main">
+                    <h1 class="detail-title" id="detail-title">Loading...</h1>
+                    <div class="detail-meta">
+                        <span id="detail-agency"></span>
+                        <span>•</span>
+                        <span id="detail-borough"></span>
+                        <span>•</span>
+                        <span id="detail-status"></span>
+                    </div>
+                    <p id="detail-description" style="margin-top: 1rem; color: var(--text-secondary);"></p>
+                </div>
+                <div class="detail-sidebar">
+                    <div class="score-display">
+                        <div class="score-circle" id="detail-score-circle">—</div>
+                        <div style="font-weight: 600;">Misalignment Score</div>
+                        <div class="score-breakdown" id="detail-breakdown"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">📅 Project Timeline</h3>
+                    </div>
+                    <div id="detail-timeline" class="timeline" style="padding: 1rem;"></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">📊 Score Breakdown</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-detail-breakdown"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/v1';
+        let map = null;
+        let markers = [];
+        let currentPage = 1;
+        let lbPage = 1;
+        let projPage = 1;
+        const pageSize = 50;
+        let previousPage = 'leaderboard';
+        let searchTimeout = null;
+
+        // Check API status
+        async function checkAPI() {
+            try {
+                const r = await fetch('http://localhost:8000/health', { timeout: 3000 });
+                if (r.ok) {
+                    document.getElementById('api-status-dot').classList.remove('error');
+                    document.getElementById('api-status-text').textContent = 'API Connected';
+                    return true;
+                }
+            } catch (e) {}
+            document.getElementById('api-status-dot').classList.add('error');
+            document.getElementById('api-status-text').textContent = 'API Offline';
+            return false;
+        }
+
+        // Page Navigation
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(`page-${pageId}`).classList.add('active');
+            document.querySelector(`[data-page="${pageId}"]`)?.classList.add('active');
+
+            if (pageId === 'dashboard') loadDashboard();
+            else if (pageId === 'map') initMap();
+            else if (pageId === 'leaderboard') loadLeaderboard();
+            else if (pageId === 'agencies') loadAgencies();
+            else if (pageId === 'projects') loadAllProjects();
+        }
+
+        // Dashboard
+        async function loadDashboard() {
+            try {
+                // Get stats
+                const [totalResp, flaggedResp] = await Promise.all([
+                    fetch(`${API_BASE}/projects?page_size=1`),
+                    fetch(`${API_BASE}/projects?min_score=0.01&page_size=1`)
+                ]);
+                
+                const totalData = await totalResp.json();
+                const flaggedData = await flaggedResp.json();
+                
+                document.getElementById('stat-total').textContent = totalData.total.toLocaleString();
+                document.getElementById('stat-flagged').textContent = flaggedData.total.toLocaleString();
+                document.getElementById('flagged-badge').textContent = flaggedData.total.toLocaleString();
+                document.getElementById('stat-flagged-pct').textContent = 
+                    `${((flaggedData.total / totalData.total) * 100).toFixed(1)}% of total`;
+
+                // Get top 100 flagged projects to compute better avg delay
+                const topResp = await fetch(`${API_BASE}/projects?sort_by=score&min_score=0.01&page_size=100`);
+                const topData = await topResp.json();
+                
+                renderTopProjects(topData.projects.slice(0, 10));
+                
+                // Calculate avg delay from top 100 flagged projects
+                const delays = topData.projects
+                    .map(p => p.score_components?.delay_percent)
+                    .filter(d => d && d > 0);
+                const avgDelay = delays.length > 0 ? delays.reduce((a,b) => a+b, 0) / delays.length : 0;
+                document.getElementById('stat-delay').textContent = avgDelay > 0 ? `${avgDelay.toFixed(0)}%` : '—';
+
+                // Count unique agencies from all flagged projects
+                const allAgencies = [...new Set(topData.projects.map(p => p.agency))];
+                document.getElementById('stat-agencies').textContent = allAgencies.length;
+
+                // Load charts
+                loadDistributionChart();
+                loadAgencyChart();
+                
+            } catch (e) {
+                console.error('Dashboard error:', e);
+            }
+        }
+
+        function getScoreClass(score) {
+            if (score >= 40) return 'critical';
+            if (score >= 25) return 'high';
+            if (score >= 15) return 'medium';
+            return 'low';
+        }
+
+        function renderTopProjects(projects) {
+            const tbody = document.getElementById('top-projects-table');
+            tbody.innerHTML = projects.map((p, i) => {
+                const score = p.misalignment_score || 0;
+                const delay = p.score_components?.delay_percent || 0;
+                const scoreClass = getScoreClass(score);
+                return `
+                    <tr onclick="showProjectDetail('${p.project_id}')">
+                        <td><strong>#${i+1}</strong></td>
+                        <td class="project-name">${p.project_name}</td>
+                        <td><span class="agency-badge agency-${p.agency}">${p.agency}</span></td>
+                        <td><span class="status-badge status-${(p.status||'').replace(/\s/g,'-')}">${p.status || '—'}</span></td>
+                        <td><span class="score-badge score-${scoreClass}"><span class="score-dot"></span>${score.toFixed(1)}</span></td>
+                        <td>${delay ? delay.toFixed(0) + '%' : '—'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadDistributionChart() {
+            const ctx = document.getElementById('chart-distribution').getContext('2d');
+            
+            // Fetch score distribution
+            const ranges = [
+                { label: '0', min: 0, max: 0.001 },
+                { label: '1-15', min: 0.01, max: 15 },
+                { label: '15-25', min: 15, max: 25 },
+                { label: '25-35', min: 25, max: 35 },
+                { label: '35-40', min: 35, max: 41 }
+            ];
+            
+            const counts = await Promise.all(ranges.map(async r => {
+                const resp = await fetch(`${API_BASE}/projects?min_score=${r.min}&page_size=1`);
+                const data = await resp.json();
+                return data.total;
+            }));
+            
+            // Calculate actual counts for each range
+            const actual = [
+                counts[0] - counts[1], // Zero
+                counts[1] - counts[2], // 1-15
+                counts[2] - counts[3], // 15-25
+                counts[3] - counts[4], // 25-35
+                counts[4]              // 35-40
+            ];
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Zero', 'Low (1-15)', 'Medium (15-25)', 'High (25-35)', 'Critical (35+)'],
+                    datasets: [{
+                        data: actual.map(Math.abs),
+                        backgroundColor: ['#5a5a70', '#26de81', '#feca57', '#ff9f43', '#ff4757'],
+                        borderRadius: 6,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            grid: { color: '#2a2a3a' },
+                            ticks: { color: '#8888a0' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#8888a0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadAgencyChart() {
+            const ctx = document.getElementById('chart-agencies').getContext('2d');
+            
+            // Fetch ALL agencies with flagged projects dynamically
+            const allAgencies = ['DOE', 'DOT', 'DPR', 'DDC', 'DEP', 'HPD', 'SCA', 'SBS', 'CUNY', 'DCAS', 'EDC', 'DCLA', 'HHC', 'FDNY', 'DSNY'];
+            const results = await Promise.all(allAgencies.map(async a => {
+                const resp = await fetch(`${API_BASE}/projects?agency=${a}&min_score=0.01&page_size=1`);
+                const data = await resp.json();
+                return { agency: a, count: data.total };
+            }));
+            
+            // Filter to agencies with flagged projects and sort by count
+            const agencyData = results
+                .filter(r => r.count > 0)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 8); // Show top 8
+            
+            const colors = ['#a855f7', '#4a9eff', '#26de81', '#ff9f43', '#feca57', '#ff4757', '#f472b6', '#38bdf8'];
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: agencyData.map(d => d.agency),
+                    datasets: [{
+                        data: agencyData.map(d => d.count),
+                        backgroundColor: colors.slice(0, agencyData.length),
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { 
+                            position: 'right',
+                            labels: { color: '#f0f0f5', padding: 12, font: { size: 11 } }
+                        } 
+                    }
+                }
+            });
+        }
+
+        // Map
+        let mapInitialized = false;
+        
+        function initMap() {
+            console.log('initMap called, mapInitialized:', mapInitialized);
+            
+            // Wait for container to be visible
+            setTimeout(() => {
+                const container = document.getElementById('map-container');
+                if (!container) {
+                    console.error('Map container not found');
+                    return;
+                }
+                
+                console.log('Container found, dimensions:', container.offsetWidth, 'x', container.offsetHeight);
+                
+                // Only initialize once
+                if (mapInitialized && map) {
+                    console.log('Map already initialized, just loading data');
+                    map.invalidateSize();
+                    loadMapData();
+                    return;
+                }
+                
+                // Destroy existing map if any
+                if (map) {
+                    try { map.remove(); } catch(e) {}
+                    map = null;
+                }
+                
+                try {
+                    console.log('Creating new map...');
+                    map = L.map('map-container', {
+                        center: [40.7128, -74.006],
+                        zoom: 10,
+                        zoomControl: true
+                    });
+                    
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                        attribution: '© OpenStreetMap, © CARTO',
+                        maxZoom: 18,
+                        subdomains: ['a', 'b', 'c', 'd']
+                    }).addTo(map);
+                    
+                    mapInitialized = true;
+                    console.log('Map created successfully');
+                    
+                    // Force map to recalculate size and load data
+                    setTimeout(() => {
+                        map.invalidateSize();
+                        loadMapData();
+                    }, 200);
+                    
+                } catch (e) {
+                    console.error('Map init error:', e);
+                }
+            }, 150);
+        }
+
+        async function loadMapData() {
+            if (!map) {
+                console.error('Map not initialized');
+                return;
+            }
+            
+            const agencyEl = document.getElementById('map-filter-agency');
+            const scoreEl = document.getElementById('map-filter-score');
+            const countEl = document.getElementById('map-count');
+            
+            const agency = agencyEl ? agencyEl.value : '';
+            const minScore = scoreEl ? scoreEl.value : '0';
+            
+            countEl.textContent = '...';
+            
+            // Clear existing markers
+            markers.forEach(m => {
+                try { map.removeLayer(m); } catch(e) {}
+            });
+            markers = [];
+
+            // Build URL
+            let url = `${API_BASE}/projects?page_size=500&sort_by=score`;
+            if (minScore && parseFloat(minScore) > 0) {
+                url += `&min_score=${minScore}`;
+            }
+            if (agency) {
+                url += `&agency=${encodeURIComponent(agency)}`;
+            }
+
+            console.log('Map: Fetching from', url);
+
+            try {
+                const resp = await fetch(url);
+                const data = await resp.json();
+                
+                if (!data.projects) {
+                    throw new Error('No projects in response');
+                }
+                
+                console.log('Map: Got', data.projects.length, 'projects');
+                countEl.textContent = data.projects.length;
+
+                // NYC Community District approximate centroids
+                const cdCoords = {
+                    // Manhattan (1-12)
+                    '1': [40.7127, -74.0134], '2': [40.7264, -74.0005], '3': [40.7198, -73.9847],
+                    '4': [40.7448, -74.0018], '5': [40.7484, -73.9850], '6': [40.7605, -73.9689],
+                    '7': [40.7851, -73.9683], '8': [40.7736, -73.9519], '9': [40.7957, -73.9389],
+                    '10': [40.8089, -73.9482], '11': [40.8294, -73.9449], '12': [40.8677, -73.9212],
+                    // Bronx (13-18 mapped as community districts)
+                    '13': [40.8176, -73.9219], '14': [40.8387, -73.8858], '15': [40.8587, -73.8658],
+                    '16': [40.8487, -73.9058], '17': [40.8687, -73.8558], '18': [40.8887, -73.8658],
+                    // Brooklyn (19-32 offset)
+                    '19': [40.6782, -73.9442], '20': [40.6382, -74.0242], '21': [40.5782, -73.9742],
+                    '22': [40.6082, -73.9642], '23': [40.6482, -73.9342], '24': [40.6682, -73.9142],
+                    '25': [40.6882, -73.8842], '26': [40.6582, -73.8542], '27': [40.6282, -73.9042],
+                    '28': [40.6182, -73.8742], '29': [40.6382, -73.8442], '30': [40.5982, -73.9142],
+                    '31': [40.5095, -74.2325], // Staten Island
+                    '32': [40.5295, -74.1925],
+                };
+                
+                // Borough centroids as fallback
+                const boroughCoords = {
+                    'Manhattan': [40.7831, -73.9712],
+                    'Brooklyn': [40.6501, -73.9496],
+                    'Queens': [40.7282, -73.7949],
+                    'Bronx': [40.8448, -73.8648],
+                    'Staten Island': [40.5795, -74.1502],
+                    'Staten Is': [40.5795, -74.1502]
+                };
+
+                // Track positions per CD/borough for spreading
+                const positionCounts = {};
+
+                data.projects.forEach((p, idx) => {
+                    // Get coordinates - prefer real lat/lon
+                    let lat = parseFloat(p.lat);
+                    let lon = parseFloat(p.lon);
+                    
+                    // If no valid coords, use CD or borough
+                    if (!lat || !lon || isNaN(lat) || isNaN(lon)) {
+                        const cd = p.community_district;
+                        const borough = p.borough || '';
+                        
+                        let baseCoords;
+                        let locationKey;
+                        
+                        if (cd && cdCoords[cd]) {
+                            baseCoords = cdCoords[cd];
+                            locationKey = `cd_${cd}`;
+                        } else if (boroughCoords[borough]) {
+                            baseCoords = boroughCoords[borough];
+                            locationKey = `borough_${borough}`;
+                        } else {
+                            baseCoords = [40.7128, -74.006];
+                            locationKey = 'default';
+                        }
+                        
+                        // Count items at this location for spreading
+                        positionCounts[locationKey] = (positionCounts[locationKey] || 0) + 1;
+                        const count = positionCounts[locationKey];
+                        
+                        // Spiral distribution within area
+                        const angle = (count * 137.508) * Math.PI / 180;
+                        const r = 0.003 + (count % 50) * 0.0006;
+                        lat = baseCoords[0] + r * Math.cos(angle);
+                        lon = baseCoords[1] + r * Math.sin(angle);
+                    }
+
+                    const score = p.misalignment_score || 0;
+                    
+                    // Color by score
+                    let color = '#26de81'; // green
+                    if (score >= 50) color = '#ff4757';
+                    else if (score >= 35) color = '#ff6b6b';
+                    else if (score >= 20) color = '#ff9f43';
+                    else if (score >= 10) color = '#feca57';
+                    
+                    const size = Math.max(5, Math.min(score / 5 + 4, 12));
+                    
+                    const marker = L.circleMarker([lat, lon], {
+                        radius: size,
+                        fillColor: color,
+                        color: '#fff',
+                        weight: 1,
+                        opacity: 0.9,
+                        fillOpacity: 0.7
+                    }).addTo(map);
+
+                    // Popup
+                    const comp = p.score_components || {};
+                    marker.bindPopup(`
+                        <div style="min-width: 240px; font-family: sans-serif;">
+                            <strong style="font-size: 14px;">${p.project_name || 'Unknown'}</strong><br>
+                            <span style="color: #666; font-size: 12px;">${p.agency || ''} • ${p.borough || 'NYC'} • CD ${p.community_district || '?'}</span><br>
+                            <span style="color: #888; font-size: 11px;">${p.status || ''}</span>
+                            <hr style="margin: 8px 0; border: none; border-top: 1px solid #ddd;">
+                            <div style="color: ${color}; font-weight: bold; font-size: 18px;">Score: ${score.toFixed(1)}</div>
+                            <div style="font-size: 11px; color: #666; margin-top: 6px;">
+                                <div>📅 Delay: ${comp.delay_score?.toFixed(1) || '0'} | ⏰ Age: ${comp.age_risk_score?.toFixed(1) || '0'}</div>
+                                <div>📋 Data: ${comp.completeness_score?.toFixed(1) || '0'} | ⚠️ Anomaly: ${comp.anomaly_score?.toFixed(1) || '0'}</div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 10px; color: #999;">
+                                ${p.description ? p.description.substring(0, 100) + '...' : ''}
+                            </div>
+                        </div>
+                    `);
+                    
+                    markers.push(marker);
+                });
+                
+                console.log('Map: Added', markers.length, 'markers');
+                
+                // Fit to NYC bounds
+                map.fitBounds([
+                    [40.49, -74.26],
+                    [40.92, -73.70]
+                ]);
+                
+            } catch (e) {
+                console.error('Map error:', e);
+                countEl.textContent = 'Error';
+            }
+        }
+
+        // Leaderboard
+        async function loadLeaderboard() {
+            const agency = document.getElementById('lb-filter-agency').value;
+            const borough = document.getElementById('lb-filter-borough').value;
+            const minScore = document.getElementById('lb-filter-score').value;
+
+            const params = new URLSearchParams({
+                page: lbPage,
+                page_size: pageSize,
+                sort_by: 'score',
+                min_score: minScore
+            });
+            if (agency) params.append('agency', agency);
+            if (borough) params.append('borough', borough);
+
+            const tbody = document.getElementById('leaderboard-table');
+            tbody.innerHTML = `<tr><td colspan="7" class="loading"><div class="spinner"></div>Loading...</td></tr>`;
+
+            try {
+                const resp = await fetch(`${API_BASE}/projects?${params}`);
+                const data = await resp.json();
+                
+                document.getElementById('lb-count').textContent = `${data.total.toLocaleString()} projects`;
+                
+                tbody.innerHTML = data.projects.map((p, i) => {
+                    const rank = (lbPage - 1) * pageSize + i + 1;
+                    const score = p.misalignment_score || 0;
+                    const delay = p.score_components?.delay_percent || 0;
+                    const scoreClass = getScoreClass(score);
+                    return `
+                        <tr onclick="showProjectDetail('${p.project_id}')">
+                            <td><strong>#${rank}</strong></td>
+                            <td class="project-name">${p.project_name}</td>
+                            <td><span class="agency-badge agency-${p.agency}">${p.agency}</span></td>
+                            <td>${p.borough || '—'}</td>
+                            <td><span class="status-badge status-${(p.status||'').replace(/\s/g,'-')}">${p.status || '—'}</span></td>
+                            <td><span class="score-badge score-${scoreClass}"><span class="score-dot"></span>${score.toFixed(1)}</span></td>
+                            <td>${delay ? delay.toFixed(0) + '%' : '—'}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                // Pagination
+                const totalPages = Math.ceil(data.total / pageSize);
+                document.getElementById('lb-page-info').textContent = `Page ${lbPage} of ${totalPages}`;
+                document.getElementById('lb-prev').disabled = lbPage <= 1;
+                document.getElementById('lb-next').disabled = lbPage >= totalPages;
+                
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Failed to load data</td></tr>`;
+            }
+        }
+
+        function lbPrevPage() { lbPage--; loadLeaderboard(); }
+        function lbNextPage() { lbPage++; loadLeaderboard(); }
+
+        // Agencies
+        async function loadAgencies() {
+            const agencies = ['DOE', 'DOT', 'DEP', 'EDC', 'DPR', 'DDC', 'HPD'];
+            
+            const agencyData = await Promise.all(agencies.map(async a => {
+                const [total, flagged] = await Promise.all([
+                    fetch(`${API_BASE}/projects?agency=${a}&page_size=1`).then(r => r.json()),
+                    fetch(`${API_BASE}/projects?agency=${a}&min_score=0.01&page_size=10`).then(r => r.json())
+                ]);
+                
+                const scores = flagged.projects.map(p => p.misalignment_score).filter(s => s > 0);
+                const avgScore = scores.length > 0 ? scores.reduce((a,b) => a+b, 0) / scores.length : 0;
+                
+                return {
+                    agency: a,
+                    total: total.total,
+                    flagged: flagged.total,
+                    avgScore
+                };
+            }));
+
+            // Render charts
+            const ctxFlagged = document.getElementById('chart-agency-flagged').getContext('2d');
+            new Chart(ctxFlagged, {
+                type: 'bar',
+                data: {
+                    labels: agencyData.map(a => a.agency),
+                    datasets: [{
+                        label: 'Flagged Projects',
+                        data: agencyData.map(a => a.flagged),
+                        backgroundColor: ['#a855f7', '#4a9eff', '#26de81', '#ff9f43', '#feca57', '#ff4757', '#f472b6'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: '#2a2a3a' }, ticks: { color: '#8888a0' } },
+                        x: { grid: { display: false }, ticks: { color: '#8888a0' } }
+                    }
+                }
+            });
+
+            const ctxAvg = document.getElementById('chart-agency-avg').getContext('2d');
+            new Chart(ctxAvg, {
+                type: 'bar',
+                data: {
+                    labels: agencyData.map(a => a.agency),
+                    datasets: [{
+                        label: 'Avg Score',
+                        data: agencyData.map(a => a.avgScore),
+                        backgroundColor: agencyData.map(a => 
+                            a.avgScore >= 30 ? '#ff4757' : a.avgScore >= 20 ? '#ff9f43' : '#26de81'
+                        ),
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: '#2a2a3a' }, ticks: { color: '#8888a0' } },
+                        x: { grid: { display: false }, ticks: { color: '#8888a0' } }
+                    }
+                }
+            });
+
+            // Render cards
+            const cardsHtml = agencyData.map(a => {
+                const pct = a.total > 0 ? ((a.flagged / a.total) * 100).toFixed(1) : 0;
+                const color = a.avgScore >= 30 ? 'red' : a.avgScore >= 20 ? 'orange' : 'green';
+                return `
+                    <div class="stat-card ${color}" style="cursor: pointer;" onclick="filterByAgency('${a.agency}')">
+                        <div class="stat-label">${a.agency}</div>
+                        <div class="stat-value">${a.flagged.toLocaleString()}</div>
+                        <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem;">
+                            ${pct}% flagged • Avg score: ${a.avgScore.toFixed(1)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('agency-cards').innerHTML = cardsHtml;
+        }
+
+        function filterByAgency(agency) {
+            document.getElementById('lb-filter-agency').value = agency;
+            lbPage = 1;
+            showPage('leaderboard');
+        }
+
+        // All Projects
+        async function loadAllProjects() {
+            const search = document.getElementById('proj-search').value;
+            const agency = document.getElementById('proj-filter-agency').value;
+            const status = document.getElementById('proj-filter-status').value;
+            const sortBy = document.getElementById('proj-sort').value;
+
+            const params = new URLSearchParams({
+                page: projPage,
+                page_size: pageSize,
+                sort_by: sortBy
+            });
+            if (search) params.append('q', search);
+            if (agency) params.append('agency', agency);
+            if (status) params.append('status', status);
+
+            const tbody = document.getElementById('all-projects-table');
+            tbody.innerHTML = `<tr><td colspan="5" class="loading"><div class="spinner"></div>Loading...</td></tr>`;
+
+            try {
+                const resp = await fetch(`${API_BASE}/projects?${params}`);
+                const data = await resp.json();
+
+                tbody.innerHTML = data.projects.map(p => {
+                    const score = p.misalignment_score || 0;
+                    const scoreClass = getScoreClass(score);
+                    return `
+                        <tr onclick="showProjectDetail('${p.project_id}')">
+                            <td class="project-name">${p.project_name}</td>
+                            <td><span class="agency-badge agency-${p.agency}">${p.agency}</span></td>
+                            <td>${p.borough || '—'}</td>
+                            <td><span class="status-badge status-${(p.status||'').replace(/\s/g,'-')}">${p.status || '—'}</span></td>
+                            <td><span class="score-badge score-${scoreClass}"><span class="score-dot"></span>${score.toFixed(1)}</span></td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const totalPages = Math.ceil(data.total / pageSize);
+                document.getElementById('proj-page-info').textContent = `Page ${projPage} of ${totalPages} (${data.total.toLocaleString()} projects)`;
+                document.getElementById('proj-prev').disabled = projPage <= 1;
+                document.getElementById('proj-next').disabled = projPage >= totalPages;
+                
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Failed to load data</td></tr>`;
+            }
+        }
+
+        function projPrevPage() { projPage--; loadAllProjects(); }
+        function projNextPage() { projPage++; loadAllProjects(); }
+        function debounceSearch() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => { projPage = 1; loadAllProjects(); }, 300);
+        }
+
+        // Project Detail
+        async function showProjectDetail(projectId) {
+            previousPage = document.querySelector('.page.active').id.replace('page-', '');
+            showPage('detail');
+            
+            try {
+                const resp = await fetch(`${API_BASE}/projects/${encodeURIComponent(projectId)}`);
+                const data = await resp.json();
+                const p = data.project;
+                const score = data.latest_score;
+
+                document.getElementById('detail-title').textContent = p.project_name;
+                document.getElementById('detail-agency').textContent = p.agency;
+                document.getElementById('detail-borough').textContent = p.borough || 'Unknown';
+                document.getElementById('detail-status').textContent = p.status || 'Unknown';
+                document.getElementById('detail-description').textContent = p.description || 'No description available.';
+
+                const scoreVal = score?.score || 0;
+                const scoreClass = scoreVal >= 40 ? 'high' : scoreVal >= 25 ? 'medium' : 'low';
+                const scoreCircle = document.getElementById('detail-score-circle');
+                scoreCircle.textContent = scoreVal.toFixed(1);
+                scoreCircle.className = `score-circle ${scoreClass}`;
+
+                // Score breakdown (v3 components)
+                const comp = score?.score_components || {};
+                document.getElementById('detail-breakdown').innerHTML = `
+                    <div class="breakdown-item"><span class="breakdown-label">Delay %</span><span class="breakdown-value">${comp.delay_percent ? comp.delay_percent.toFixed(0) + '%' : '—'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Cost Growth</span><span class="breakdown-value">${comp.cost_growth_percent ? comp.cost_growth_percent.toFixed(0) + '%' : '—'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Project Age</span><span class="breakdown-value">${comp.project_age_days ? Math.round(comp.project_age_days / 365) + ' years' : '—'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Status Issue</span><span class="breakdown-value">${comp.status_anomaly || '—'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Missing Fields</span><span class="breakdown-value">${comp.missing_fields || 0}</span></div>
+                    <hr style="border-color: var(--border); margin: 0.5rem 0;">
+                    <div class="breakdown-item"><span class="breakdown-label">Delay Score</span><span class="breakdown-value" style="color: var(--accent-red);">${comp.delay_score?.toFixed(1) || '0'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Age Risk Score</span><span class="breakdown-value" style="color: var(--accent-orange);">${comp.age_risk_score?.toFixed(1) || '0'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Completeness Score</span><span class="breakdown-value" style="color: var(--accent-yellow);">${comp.completeness_score?.toFixed(1) || '0'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Anomaly Score</span><span class="breakdown-value" style="color: var(--accent-purple);">${comp.anomaly_score?.toFixed(1) || '0'}</span></div>
+                    <div class="breakdown-item"><span class="breakdown-label">Budget Score</span><span class="breakdown-value" style="color: var(--accent-blue);">${comp.budget_score?.toFixed(1) || '0'}</span></div>
+                `;
+
+                // Timeline
+                const timeline = document.getElementById('detail-timeline');
+                const events = [];
+                if (p.start_date_planned) events.push({ date: p.start_date_planned, label: 'Planned Start', type: 'planned' });
+                if (p.start_date_actual) events.push({ date: p.start_date_actual, label: 'Actual Start', type: 'actual' });
+                if (p.end_date_planned) events.push({ date: p.end_date_planned, label: 'Planned End', type: 'planned' });
+                if (p.end_date_actual) events.push({ date: p.end_date_actual, label: 'Actual End', type: 'complete' });
+                
+                events.sort((a, b) => new Date(a.date) - new Date(b.date));
+                
+                timeline.innerHTML = events.length > 0 ? events.map(e => `
+                    <div class="timeline-item">
+                        <div class="timeline-dot ${e.type === 'complete' ? 'complete' : e.type === 'actual' ? 'delayed' : ''}"></div>
+                        <div class="timeline-content">
+                            <h4>${e.label}</h4>
+                            <p>${new Date(e.date).toLocaleDateString()}</p>
+                        </div>
+                    </div>
+                `).join('') : '<p style="color: var(--text-secondary);">No timeline data available</p>';
+
+                // Breakdown chart (v3 components)
+                const ctx = document.getElementById('chart-detail-breakdown').getContext('2d');
+                new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Delay', 'Age Risk', 'Completeness', 'Anomaly', 'Budget'],
+                        datasets: [{
+                            data: [
+                                comp.delay_score || 0,
+                                comp.age_risk_score || 0,
+                                comp.completeness_score || 0,
+                                comp.anomaly_score || 0,
+                                comp.budget_score || 0
+                            ],
+                            backgroundColor: 'rgba(255, 71, 87, 0.2)',
+                            borderColor: '#ff4757',
+                            pointBackgroundColor: '#ff4757'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 35,
+                                grid: { color: '#2a2a3a' },
+                                angleLines: { color: '#2a2a3a' },
+                                pointLabels: { color: '#8888a0', font: { size: 11 } },
+                                ticks: { display: false }
+                            }
+                        }
+                    }
+                });
+
+            } catch (e) {
+                console.error('Detail error:', e);
+            }
+        }
+
+        function goBack() {
+            showPage(previousPage);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            await checkAPI();
+            loadDashboard();
+        });
+    </script>
+</body>
+</html>
+
